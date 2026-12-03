@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         网页元素检查器
 // @namespace    https://gyxs.dpdns.org/
-// @version      2.1.0
+// @version      2.1.1
 // @description  F12 风格元素拾取器，识别链接、图片、资源和 DOM 信息
 // @author       GYXS
 // @match        *://*/*
@@ -26,123 +26,142 @@
     document.documentElement.appendChild(host);
 
     const root = host.attachShadow({ mode: 'open' });
-    root.innerHTML = `
-        <style>
-            * { box-sizing:border-box; }
-            #panel {
-                position:fixed;top:0;right:0;width:390px;height:100vh;
-                max-height:100vh;background:#fff;color:#242424;
-                box-shadow:-5px 0 25px #0002;border-left:1px solid #e5e5e5;
-                font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
-                display:flex;flex-direction:column;pointer-events:auto;
-                transform:translateX(0);transition:transform .2s ease;
-            }
-            #panel.closed { transform:translateX(100%); }
-            #header {
-                height:54px;min-height:54px;padding:0 16px;
-                display:flex;align-items:center;justify-content:space-between;
-                border-bottom:1px solid #eee;font-size:15px;font-weight:650;
-                cursor:move;user-select:none;
-            }
-            #header button {font-size:20px;color:#777;padding:4px 8px;}
-            button {
-                border:0;border-radius:7px;padding:9px 12px;
-                background:#1677ff;color:white;font-size:12px;
-                cursor:pointer;font-weight:500;
-            }
-            button:hover {filter:brightness(.94);}
-            button:active {transform:scale(.98);}
-            button.secondary {background:#f0f1f3;color:#333;}
-            button.danger {background:#fff0f0;color:#d33;}
-            #toolbar {padding:12px 14px;display:flex;gap:8px;border-bottom:1px solid #eee;}
-            #toolbar button {flex:1;}
-            #status {
-                padding:10px 14px;background:#f7f9fc;color:#666;
-                font-size:12px;border-bottom:1px solid #eee;
-            }
-            #content {overflow:auto;flex:1;padding:14px;}
-            #result {display:none;}
-            .section {margin-bottom:17px;}
-            .section-title {
-                font-size:12px;font-weight:700;color:#555;
-                margin-bottom:8px;display:flex;align-items:center;
-                justify-content:space-between;
-            }
-            .info {
-                background:#f6f7f9;border-radius:8px;padding:10px;
-                overflow-wrap:anywhere;margin-bottom:7px;
-            }
-            .muted {color:#888;font-size:11px;}
-            .blue {color:#1677ff;}
-            .value {font-size:12px;overflow-wrap:anywhere;margin-top:4px;}
-            .link {
-                display:block;color:#1677ff;text-decoration:none;
-                overflow-wrap:anywhere;font-size:12px;margin-top:5px;
-            }
-            .link:hover {text-decoration:underline;}
-            textarea {
-                width:100%;height:220px;resize:vertical;
-                border:1px solid #ddd;border-radius:8px;padding:10px;
-                font:11px/1.5 Consolas,monospace;color:#333;
-                background:#fff;outline:none;
-            }
-            textarea:focus {border-color:#1677ff;}
-            #actions {
-                display:grid;grid-template-columns:1fr 1fr;
-                gap:8px;margin-top:9px;
-            }
-            #tab {
-                position:fixed;top:150px;right:0;width:37px;height:90px;
-                border-radius:9px 0 0 9px;background:#1677ff;color:white;
-                display:none;align-items:center;justify-content:center;
-                writing-mode:vertical-rl;letter-spacing:2px;
-                cursor:pointer;pointer-events:auto;
-                box-shadow:0 2px 10px #0002;font-size:13px;
-            }
-            #highlight {
-                position:fixed;pointer-events:none;display:none;
-                border:2px solid #1685ff;background:#1685ff25;
-                box-shadow:0 0 0 99999px #00000005;
-            }
-            #tooltip {
-                position:fixed;pointer-events:none;display:none;
-                background:#202124;color:white;padding:7px 10px;
-                border-radius:5px;font:12px/1.5 Consolas,monospace;
-                max-width:350px;overflow-wrap:anywhere;
-                box-shadow:0 3px 12px #0003;white-space:pre-wrap;
-            }
-            .badge {
-                display:inline-block;background:#eaf2ff;color:#1677ff;
-                border-radius:4px;padding:2px 6px;font-size:10px;
-            }
-            #empty {color:#999;text-align:center;padding:35px 10px;}
-            #footer {
-                padding:10px 14px;border-top:1px solid #eee;
-                color:#999;font-size:11px;
-            }
-            .qr-result {
-    background:#f6f7f9;
-    border-radius:8px;
-    padding:10px;
-    margin-bottom:8px;
-    overflow-wrap:anywhere;
-}
-.qr-result a {
-    display:block;
-    color:#1677ff;
-    margin-top:6px;
-    word-break:break-all;
-}
-.qr-error {
-    color:#999;
-    font-size:12px;
-}
-.qr-success {
-    color:#16834a;
-    font-weight:600;
-    font-size:12px;
-}
-        </style>
+
+    const cssText = `
+        * { box-sizing:border-box; }
+        .hidden { display:none !important; }
+        .show-block { display:block !important; }
+        .show-flex { display:flex !important; }
+        .tag-title { font-weight:700; }
+        .qr-copy-btn { margin-top:8px; }
+
+        #panel {
+            position:fixed;top:0;right:0;width:390px;height:100vh;
+            max-height:100vh;background:#fff;color:#242424;
+            box-shadow:-5px 0 25px #0002;border-left:1px solid #e5e5e5;
+            font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+            display:flex;flex-direction:column;pointer-events:auto;
+            transform:translateX(0);transition:transform .2s ease;
+        }
+        #panel.closed { transform:translateX(100%); }
+        #header {
+            height:54px;min-height:54px;padding:0 16px;
+            display:flex;align-items:center;justify-content:space-between;
+            border-bottom:1px solid #eee;font-size:15px;font-weight:650;
+            cursor:move;user-select:none;
+        }
+        #header button {font-size:20px;color:#777;padding:4px 8px;}
+        button {
+            border:0;border-radius:7px;padding:9px 12px;
+            background:#1677ff;color:white;font-size:12px;
+            cursor:pointer;font-weight:500;
+        }
+        button:hover {filter:brightness(.94);}
+        button:active {transform:scale(.98);}
+        button.secondary {background:#f0f1f3;color:#333;}
+        button.danger {background:#fff0f0;color:#d33;}
+        #toolbar {padding:12px 14px;display:flex;gap:8px;border-bottom:1px solid #eee;}
+        #toolbar button {flex:1;}
+        #status {
+            padding:10px 14px;background:#f7f9fc;color:#666;
+            font-size:12px;border-bottom:1px solid #eee;
+        }
+        #content {overflow:auto;flex:1;padding:14px;}
+        #result {display:none;}
+        .section {margin-bottom:17px;}
+        .section-title {
+            font-size:12px;font-weight:700;color:#555;
+            margin-bottom:8px;display:flex;align-items:center;
+            justify-content:space-between;
+        }
+        .info {
+            background:#f6f7f9;border-radius:8px;padding:10px;
+            overflow-wrap:anywhere;margin-bottom:7px;
+        }
+        .muted {color:#888;font-size:11px;}
+        .blue {color:#1677ff;}
+        .value {font-size:12px;overflow-wrap:anywhere;margin-top:4px;}
+        .link {
+            display:block;color:#1677ff;text-decoration:none;
+            overflow-wrap:anywhere;font-size:12px;margin-top:5px;
+        }
+        .link:hover {text-decoration:underline;}
+        textarea {
+            width:100%;height:220px;resize:vertical;
+            border:1px solid #ddd;border-radius:8px;padding:10px;
+            font:11px/1.5 Consolas,monospace;color:#333;
+            background:#fff;outline:none;
+        }
+        textarea:focus {border-color:#1677ff;}
+        #actions {
+            display:grid;grid-template-columns:1fr 1fr;
+            gap:8px;margin-top:9px;
+        }
+        #tab {
+            position:fixed;top:150px;right:0;width:37px;height:90px;
+            border-radius:9px 0 0 9px;background:#1677ff;color:white;
+            display:none;align-items:center;justify-content:center;
+            writing-mode:vertical-rl;letter-spacing:2px;
+            cursor:pointer;pointer-events:auto;
+            box-shadow:0 2px 10px #0002;font-size:13px;
+        }
+        #highlight {
+            position:fixed;pointer-events:none;display:none;
+            border:2px solid #1685ff;background:#1685ff25;
+            box-shadow:0 0 0 99999px #00000005;
+        }
+        #tooltip {
+            position:fixed;pointer-events:none;display:none;
+            background:#202124;color:white;padding:7px 10px;
+            border-radius:5px;font:12px/1.5 Consolas,monospace;
+            max-width:350px;overflow-wrap:anywhere;
+            box-shadow:0 3px 12px #0003;white-space:pre-wrap;
+        }
+        .badge {
+            display:inline-block;background:#eaf2ff;color:#1677ff;
+            border-radius:4px;padding:2px 6px;font-size:10px;
+        }
+        #empty {color:#999;text-align:center;padding:35px 10px;}
+        #footer {
+            padding:10px 14px;border-top:1px solid #eee;
+            color:#999;font-size:11px;
+        }
+        .qr-result {
+            background:#f6f7f9;
+            border-radius:8px;
+            padding:10px;
+            margin-bottom:8px;
+            overflow-wrap:anywhere;
+        }
+        .qr-result a {
+            display:block;
+            color:#1677ff;
+            margin-top:6px;
+            word-break:break-all;
+        }
+        .qr-error {
+            color:#999;
+            font-size:12px;
+        }
+        .qr-success {
+            color:#16834a;
+            font-weight:600;
+            font-size:12px;
+        }
+    `;
+
+    if (typeof CSSStyleSheet !== 'undefined' && 'adoptedStyleSheets' in root) {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(cssText);
+        root.adoptedStyleSheets = [sheet];
+    } else {
+        const styleEl = document.createElement('style');
+        styleEl.textContent = cssText;
+        root.appendChild(styleEl);
+    }
+
+    const uiContainer = document.createElement('div');
+    uiContainer.innerHTML = `
         <div id="panel">
             <div id="header">
                 <span>⌖ GYXS 元素检查器</span>
@@ -159,17 +178,17 @@
                     <div class="section">
                         <div class="section-title">目标元素</div>
                         <div class="info">
-                            <div id="tag" class="blue" style="font-weight:700"></div>
+                            <div id="tag" class="blue tag-title"></div>
                             <div id="selector" class="value"></div>
                             <div id="dimensions" class="muted"></div>
                         </div>
                     </div>
                     <div class="section">
-    <div class="section-title">📷 二维码识别 <span id="qr-count" class="badge">0</span></div>
-    <div id="qr-results">
-        <div class="muted">等待扫描...</div>
-    </div>
-</div>
+                        <div class="section-title">📷 二维码识别 <span id="qr-count" class="badge">0</span></div>
+                        <div id="qr-results">
+                            <div class="muted">等待扫描...</div>
+                        </div>
+                    </div>
                     <div class="section">
                         <div class="section-title">🔗 关联链接 <span id="link-count" class="badge">0</span></div>
                         <div id="links"></div>
@@ -202,6 +221,7 @@
         <div id="highlight"></div>
         <div id="tooltip"></div>
     `;
+    root.append(...uiContainer.childNodes);
 
     const $ = id => root.getElementById(id);
     let scanning = false;
@@ -209,6 +229,15 @@
     let dragging = false;
     let offsetX = 0;
     let offsetY = 0;
+
+    function setVisible(el, visible, mode = 'block') {
+        el.classList.remove('hidden', 'show-block', 'show-flex');
+        if (!visible) {
+            el.classList.add('hidden');
+            return;
+        }
+        el.classList.add(mode === 'flex' ? 'show-flex' : 'show-block');
+    }
 
     function status(text) {
         $('status').textContent = text;
@@ -441,21 +470,21 @@
 
     function startScan() {
         $('panel').classList.remove('closed');
-        $('tab').style.display = 'none';
+        setVisible($('tab'), false);
         scanning = true;
-        $('result').style.display = 'none';
-        $('empty').style.display = 'block';
+        setVisible($('result'), false);
+        setVisible($('empty'), true, 'block');
         $('start').textContent = '正在拾取...';
-        $('highlight').style.display = 'none';
-        $('tooltip').style.display = 'none';
+        setVisible($('highlight'), false);
+        setVisible($('tooltip'), false);
         status('正在拾取 · 鼠标悬停定位，点击元素锁定，ESC 退出');
     }
 
     function stopScan() {
         scanning = false;
         $('start').textContent = '⌖ 选择页面元素';
-        $('highlight').style.display = 'none';
-        $('tooltip').style.display = 'none';
+        setVisible($('highlight'), false);
+        setVisible($('tooltip'), false);
     }
 
     function onMove(e) {
@@ -467,7 +496,7 @@
         const rect = el.getBoundingClientRect();
         const highlight = $('highlight');
 
-        highlight.style.display = 'block';
+        setVisible(highlight, true, 'block');
         highlight.style.left = rect.left + 'px';
         highlight.style.top = rect.top + 'px';
         highlight.style.width = rect.width + 'px';
@@ -480,7 +509,7 @@
             `<${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}>\n` +
             `${rect.width.toFixed(0)} × ${rect.height.toFixed(0)}px\n${selector}`;
 
-        tooltip.style.display = 'block';
+        setVisible(tooltip, true, 'block');
         tooltip.style.left = Math.max(5, Math.min(e.clientX + 15, innerWidth - 370)) + 'px';
         tooltip.style.top = Math.max(5, Math.min(e.clientY + 15, innerHeight - 100)) + 'px';
     }
@@ -529,8 +558,8 @@
 
     function render(data) {
         scanData = data;
-        $('empty').style.display = 'none';
-        $('result').style.display = 'block';
+        setVisible($('empty'), false);
+        setVisible($('result'), true, 'block');
 
         $('tag').textContent = '<' + data.element.tagName + '>';
         $('selector').textContent = data.element.selector;
@@ -654,7 +683,7 @@
                     } else {
                         reject(new Error('未在图中检测到二维码'));
                     }
-                } catch (e) {
+                } catch {
                     reject(new Error('Canvas 跨域限制，无法读取像素'));
                 }
             };
@@ -725,7 +754,6 @@
 
                 item.appendChild(content);
 
-                // 如果二维码内容是网址，显示可点击链接
                 try {
                     const url = new URL(code);
                     if (url.protocol === 'http:' || url.protocol === 'https:') {
@@ -739,8 +767,8 @@
                 } catch { }
 
                 const copyButton = document.createElement('button');
+                copyButton.className = 'qr-copy-btn';
                 copyButton.textContent = '复制二维码内容';
-                copyButton.style.marginTop = '8px';
                 copyButton.onclick = () => copy(code, '已复制二维码内容');
                 item.appendChild(copyButton);
 
@@ -760,8 +788,8 @@
     $('rescan').onclick = startScan;
     $('clear').onclick = () => {
         scanData = null;
-        $('result').style.display = 'none';
-        $('empty').style.display = 'block';
+        setVisible($('result'), false);
+        setVisible($('empty'), true, 'block');
         status('结果已清除');
     };
 
@@ -774,19 +802,20 @@
         copy(scanData ? JSON.stringify(scanData, null, 2) : '', '已复制完整 JSON');
     $('copy-text').onclick = () =>
         copy(scanData?.element.text, '已复制元素文本');
+
     $('panel').classList.add('closed');
-    $('tab').style.display = 'flex';
+    setVisible($('tab'), true, 'flex');
+
     $('collapse').onclick = () => {
         $('panel').classList.add('closed');
-        $('tab').style.display = 'flex';
+        setVisible($('tab'), true, 'flex');
     };
 
     $('tab').onclick = () => {
         $('panel').classList.remove('closed');
-        $('tab').style.display = 'none';
+        setVisible($('tab'), false);
     };
 
-    // 拖动侧边栏
     $('header').addEventListener('pointerdown', e => {
         if (e.target.closest('button')) return;
         dragging = true;
@@ -801,10 +830,8 @@
         panel.style.right = 'auto';
         panel.style.left = Math.max(0, Math.min(innerWidth - 100, e.clientX - offsetX)) + 'px';
         panel.style.top = Math.max(0, Math.min(innerHeight - 100, e.clientY - offsetY)) + 'px';
-
     });
 
     $('header').addEventListener('pointerup', () => dragging = false);
     $('header').addEventListener('pointercancel', () => dragging = false);
-
 })();
